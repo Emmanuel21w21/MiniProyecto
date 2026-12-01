@@ -1,3 +1,4 @@
+
 <?php
 
 namespace App\Http\Controllers;
@@ -6,6 +7,7 @@ use App\Http\Requests\StoreProductoRequest;
 use App\Http\Requests\UpdateProductoRequest;
 use App\Models\Categoria;
 use App\Models\Producto;
+use App\Models\ProductoImagen;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
@@ -18,7 +20,11 @@ class ProductoController extends Controller
         $this->authorize('viewAny', Producto::class);
 
         return view('productos.index', [
-            'productos' => Producto::with(['usuario', 'categorias'])->latest()->paginate(12),
+            'productos' => Producto::with([
+                'usuario',
+                'categorias',
+                'imagenes'
+            ])->latest()->paginate(12),
             'categoriaSeleccionada' => null,
         ]);
     }
@@ -29,7 +35,7 @@ class ProductoController extends Controller
 
         return view('productos.index', [
             'productos' => $categoria->productos()
-                ->with(['usuario', 'categorias'])
+                ->with(['usuario', 'categorias', 'imagenes'])
                 ->latest()
                 ->paginate(12),
             'categoriaSeleccionada' => $categoria,
@@ -40,24 +46,32 @@ class ProductoController extends Controller
     {
         $this->authorize('create', Producto::class);
 
-        return view('productos.create', ['categorias' => Categoria::orderBy('nombre')->get()]);
+        return view('productos.create', [
+            'categorias' => Categoria::orderBy('nombre')->get()
+        ]);
     }
 
     public function store(StoreProductoRequest $request)
     {
         $this->authorize('create', Producto::class);
+
         $datos = $request->validated();
+
         $categorias = $datos['categorias'] ?? [];
-        unset($datos['categorias']);
         $imagen = $datos['imagen'] ?? null;
-        unset($datos['imagen']);
+        $imagenes = $datos['imagenes'] ?? [];
+
+        unset($datos['categorias'], $datos['imagen'], $datos['imagenes']);
 
         if ($imagen instanceof UploadedFile) {
             $datos['imagen_path'] = $this->guardarImagen($imagen);
         }
 
         $producto = $request->user()->productos()->create($datos);
+
         $producto->categorias()->sync($categorias);
+
+        $this->guardarVariasImagenes($producto, $imagenes);
 
         Log::channel('productos')->info('Producto creado', [
             'producto_id' => $producto->id,
@@ -65,7 +79,9 @@ class ProductoController extends Controller
             'ip' => $request->ip(),
         ]);
 
-        return redirect()->route('productos.index')->with('exito', 'Producto creado correctamente.');
+        return redirect()
+            ->route('productos.index')
+            ->with('exito', 'Producto creado correctamente.');
     }
 
     public function edit(Producto $producto)
@@ -73,7 +89,7 @@ class ProductoController extends Controller
         $this->authorize('update', $producto);
 
         return view('productos.edit', [
-            'producto' => $producto->load('categorias'),
+            'producto' => $producto->load(['categorias', 'imagenes']),
             'categorias' => Categoria::orderBy('nombre')->get(),
         ]);
     }
@@ -81,11 +97,15 @@ class ProductoController extends Controller
     public function update(UpdateProductoRequest $request, Producto $producto)
     {
         $this->authorize('update', $producto);
+
         $datos = $request->validated();
+
         $categorias = $datos['categorias'] ?? [];
-        unset($datos['categorias']);
         $imagen = $datos['imagen'] ?? null;
-        unset($datos['imagen']);
+        $imagenes = $datos['imagenes'] ?? [];
+
+        unset($datos['categorias'], $datos['imagen'], $datos['imagenes']);
+
         $imagenAnterior = $producto->imagen_path;
 
         if ($imagen instanceof UploadedFile) {
@@ -93,11 +113,14 @@ class ProductoController extends Controller
         }
 
         $producto->update($datos);
+
         $producto->categorias()->sync($categorias);
 
         if ($imagen instanceof UploadedFile && $imagenAnterior !== null) {
             $this->eliminarImagen($imagenAnterior);
         }
+
+        $this->guardarVariasImagenes($producto, $imagenes);
 
         Log::channel('productos')->info('Producto editado', [
             'producto_id' => $producto->id,
@@ -105,18 +128,29 @@ class ProductoController extends Controller
             'ip' => $request->ip(),
         ]);
 
-        return redirect()->route('productos.index')->with('exito', 'Producto actualizado correctamente.');
+        return redirect()
+            ->route('productos.index')
+            ->with('exito', 'Producto actualizado correctamente.');
     }
 
     public function destroy(Producto $producto)
     {
         $this->authorize('delete', $producto);
+
         $productoId = $producto->id;
-        $imagenPath = $producto->imagen_path;
+
+        $rutasImagenes = $producto->imagenes()
+            ->pluck('imagen_path')
+            ->toArray();
+
+        if ($producto->imagen_path !== null) {
+            $rutasImagenes[] = $producto->imagen_path;
+        }
+
         $producto->delete();
 
-        if ($imagenPath !== null) {
-            $this->eliminarImagen($imagenPath);
+        foreach (array_unique($rutasImagenes) as $ruta) {
+            $this->eliminarImagen($ruta);
         }
 
         Log::channel('productos')->info('Producto eliminado', [
@@ -125,7 +159,41 @@ class ProductoController extends Controller
             'ip' => request()->ip(),
         ]);
 
-        return redirect()->route('productos.index')->with('exito', 'Producto eliminado correctamente.');
+        return redirect()
+            ->route('productos.index')
+            ->with('exito', 'Producto eliminado correctamente.');
+    }
+
+    public function destroyImagen(Producto $producto, ProductoImagen $imagen)
+    {
+        $this->authorize('update', $producto);
+
+        $imagenProducto = $producto->imagenes()
+            ->whereKey($imagen->id)
+            ->firstOrFail();
+
+        $ruta = $imagenProducto->imagen_path;
+
+        $imagenProducto->delete();
+
+        $this->eliminarImagen($ruta);
+
+        return back()->with('exito', 'Imagen eliminada correctamente.');
+    }
+
+    private function guardarVariasImagenes(
+        Producto $producto,
+        array $imagenes
+    ): void {
+        foreach ($imagenes as $imagen) {
+            if ($imagen instanceof UploadedFile) {
+                $ruta = $this->guardarImagen($imagen);
+
+                $producto->imagenes()->create([
+                    'imagen_path' => $ruta,
+                ]);
+            }
+        }
     }
 
     private function guardarImagen(UploadedFile $imagen): string
@@ -133,7 +201,9 @@ class ProductoController extends Controller
         $ruta = $imagen->storePublicly('productos', 'public');
 
         if ($ruta === false) {
-            throw new RuntimeException('No se pudo guardar la imagen del producto.');
+            throw new RuntimeException(
+                'No se pudo guardar la imagen del producto.'
+            );
         }
 
         return $ruta;
@@ -144,7 +214,9 @@ class ProductoController extends Controller
         $disco = Storage::disk('public');
 
         if ($disco->exists($ruta) && ! $disco->delete($ruta)) {
-            throw new RuntimeException('No se pudo eliminar la imagen anterior del producto.');
+            throw new RuntimeException(
+                'No se pudo eliminar la imagen del producto.'
+            );
         }
     }
 }

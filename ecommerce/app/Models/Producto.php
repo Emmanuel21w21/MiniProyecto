@@ -1,3 +1,4 @@
+
 <?php
 
 namespace App\Models;
@@ -42,5 +43,11 @@ class Producto extends Model
     public function ventas(): HasMany
     {
         return $this->hasMany(Venta::class);
+    }
+
+    // Relación para obtener todas las imágenes del producto
+    public function imagenes(): HasMany
+    {
+        return $this->hasMany(ProductoImagen::class, 'producto_id');
     }
 }

@@ -1,3 +1,4 @@
+
 <?php
 
 namespace App\Models;
@@ -16,8 +17,12 @@ class Venta extends Model
         'cliente_id',
         'fecha',
         'total',
+<<<<<<< HEAD
+        'ticket_path',
+=======
         'estado',
         'fecha_validacion',
+>>>>>>> main
     ];
 
     protected function casts(): array

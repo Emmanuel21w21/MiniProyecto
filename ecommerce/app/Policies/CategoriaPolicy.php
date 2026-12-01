@@ -1,3 +1,4 @@
+
 <?php
 
 namespace App\Policies;
@@ -14,16 +15,16 @@ class CategoriaPolicy
 
     public function create(Usuario $usuario): bool
     {
-        return $usuario->esAdministrador() || $usuario->esGerente();
+        return $usuario->esCliente() || $usuario->esAdministrador();
     }
 
     public function update(Usuario $usuario, Categoria $categoria): bool
     {
-        return $usuario->esAdministrador() || $usuario->esGerente();
+        return $usuario->esCliente() || $usuario->esAdministrador();
     }
 
     public function delete(Usuario $usuario, Categoria $categoria): bool
     {
-        return $this->update($usuario, $categoria);
+        return $usuario->esCliente() || $usuario->esAdministrador();
     }
 }

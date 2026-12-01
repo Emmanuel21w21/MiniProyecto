@@ -1,3 +1,4 @@
+
 <?php
 
 namespace App\Policies;
@@ -20,18 +21,17 @@ class ProductoPolicy
 
     public function create(Usuario $usuario): bool
     {
-        return $usuario->esAdministrador() || $usuario->esGerente();
+        return $usuario->esCliente() || $usuario->esAdministrador();
     }
 
     public function update(Usuario $usuario, Producto $producto): bool
     {
-        return $usuario->esAdministrador()
-            || ($usuario->esGerente() && $producto->usuario_id === $usuario->id);
+        return $usuario->esCliente() || $usuario->esAdministrador();
     }
 
     public function delete(Usuario $usuario, Producto $producto): bool
     {
-        return $this->update($usuario, $producto)
+        return ($usuario->esCliente() || $usuario->esAdministrador())
             && $producto->ventas()->doesntExist();
     }
 
