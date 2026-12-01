@@ -24,6 +24,7 @@
                 <th>Vendedor</th>
                 <th>Fecha</th>
                 <th>Total</th>
+                <th>Estado</th>
                 @can('viewAll', \App\Models\Venta::class)<th>Acciones</th>@endcan
             </tr>
         </thead>
@@ -34,30 +35,26 @@
                 @can('viewAll', \App\Models\Venta::class)<td>{{ $venta->cliente->nombre }} {{ $venta->cliente->apellidos }}</td>@endcan
                 <td>{{ $venta->vendedor->nombre }} {{ $venta->vendedor->apellidos }}</td>
                 <td>{{ $venta->fecha->format('d/m/Y') }}</td><td>${{ number_format((float) $venta->total, 2) }}</td>
+                <td><span class="badge {{ $venta->estado === 'validada' ? 'bg-success' : 'bg-warning text-dark' }}">{{ ucfirst($venta->estado) }}</span></td>
                 @can('viewAll', \App\Models\Venta::class)
                     <td>
                         @can('update', $venta)
                             <a href="{{ route('ventas.edit', $venta) }}" class="btn btn-sm btn-outline-primary">Editar</a>
-                            <form method="POST" action="{{ route('ventas.destroy', $venta) }}" class="d-inline" onsubmit="return confirm('¿Eliminar la venta?')">
+                            <form method="POST" action="{{ route('ventas.destroy', $venta) }}" class="d-inline" onsubmit="return confirm('&iquest;Eliminar la venta?')">
                                 @csrf @method('DELETE')<button class="btn btn-sm btn-outline-danger">Eliminar</button>
                             </form>
+                        @endcan
+                        @can('validar', $venta)
+                            <form method="POST" action="{{ route('ventas.validar', $venta) }}" class="d-inline">@csrf @method('PATCH')<button class="btn btn-sm btn-success">Validar</button></form>
                         @endcan
                     </td>
                 @endcan
             </tr>
         @empty
             @can('viewAll', \App\Models\Venta::class)
-                <tr>
-                    <td colspan="7" class="text-center">
-                        No hay ventas registradas.
-                    </td>
-                </tr>
+                <tr><td colspan="8" class="text-center">No hay ventas registradas.</td></tr>
             @else
-                <tr>
-                    <td colspan="5" class="text-center">
-                        Aún no has realizado compras.
-                    </td>
-                </tr>
+                <tr><td colspan="6" class="text-center">A&uacute;n no has realizado compras.</td></tr>
             @endcan
         @endforelse
         </tbody></table></div></div>
