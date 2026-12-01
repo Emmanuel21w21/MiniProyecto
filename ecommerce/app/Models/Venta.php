@@ -17,7 +17,12 @@ class Venta extends Model
         'cliente_id',
         'fecha',
         'total',
+<<<<<<< HEAD
         'ticket_path',
+=======
+        'estado',
+        'fecha_validacion',
+>>>>>>> main
     ];
 
     protected function casts(): array
@@ -25,6 +30,7 @@ class Venta extends Model
         return [
             'fecha' => 'date',
             'total' => 'decimal:2',
+            'fecha_validacion' => 'datetime',
         ];
     }
 

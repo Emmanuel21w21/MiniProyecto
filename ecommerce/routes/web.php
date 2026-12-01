@@ -9,9 +9,12 @@ use App\Http\Controllers\PaginaController;
 use App\Http\Controllers\ProductoController;
 use App\Http\Controllers\UsuarioController;
 use App\Http\Controllers\VentaController;
+<<<<<<< HEAD
 use App\Http\Controllers\TicketController;
 use App\Http\Middleware\RoleMiddleware;
 use App\Models\Usuario;
+=======
+>>>>>>> main
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -49,6 +52,11 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [LoginController::class, 'login'])
         ->middleware('throttle:5,1')
         ->name('login.enviar');
+    Route::get('/login/codigo', [LoginController::class, 'mostrarFormularioCodigo'])
+        ->name('login.codigo');
+    Route::post('/login/codigo', [LoginController::class, 'verificarCodigo'])
+        ->middleware('throttle:5,1')
+        ->name('login.codigo.verificar');
 
     Route::get('/registro', [RegisterController::class, 'mostrarFormulario'])
         ->name('registro');
@@ -79,15 +87,23 @@ Route::middleware('auth')->group(function () {
     */
 
     Route::get('/dashboard/cliente', [DashboardController::class, 'cliente'])
+<<<<<<< HEAD
         ->middleware(RoleMiddleware::class . ':' . Usuario::ROL_CLIENTE)
+=======
+>>>>>>> main
         ->name('dashboard.cliente');
-
     Route::get('/dashboard/administrador', [DashboardController::class, 'administrador'])
+<<<<<<< HEAD
         ->middleware(RoleMiddleware::class . ':' . Usuario::ROL_ADMINISTRADOR)
+=======
+>>>>>>> main
         ->name('dashboard.administrador');
 
     Route::get('/dashboard/gerente', [DashboardController::class, 'gerente'])
+<<<<<<< HEAD
         ->middleware(RoleMiddleware::class . ':' . Usuario::ROL_GERENTE)
+=======
+>>>>>>> main
         ->name('dashboard.gerente');
 
     /*
@@ -106,6 +122,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/categorias/{categoria}/productos', [ProductoController::class, 'porCategoria'])
         ->name('categorias.productos');
+<<<<<<< HEAD
 
     /*
     |--------------------------------------------------------------------------
@@ -137,11 +154,16 @@ Route::middleware('auth')->group(function () {
     | Usuarios
     |--------------------------------------------------------------------------
     */
+=======
+    Route::resource('ventas', VentaController::class)->except('show');
+    Route::patch('/ventas/{venta}/validar', [VentaController::class, 'validar'])->name('ventas.validar');
+>>>>>>> main
 
     Route::resource('usuarios', UsuarioController::class)
         ->except('show')
         ->parameters(['usuarios' => 'usuario']);
 
+<<<<<<< HEAD
     /*
     |--------------------------------------------------------------------------
     | Administración del catálogo
@@ -185,5 +207,19 @@ Route::middleware('auth')->group(function () {
             ->name('categorias.destroy');
 
     });
+=======
+    Route::get('/productos/create', [ProductoController::class, 'create'])->name('productos.create');
+    Route::post('/productos', [ProductoController::class, 'store'])->name('productos.store');
+    Route::get('/productos/{producto}/edit', [ProductoController::class, 'edit'])->name('productos.edit');
+    Route::put('/productos/{producto}', [ProductoController::class, 'update'])->name('productos.update');
+    Route::delete('/productos/{producto}', [ProductoController::class, 'destroy'])->name('productos.destroy');
+>>>>>>> main
 
+    Route::get('/categorias/create', [CategoriaController::class, 'create'])->name('categorias.create');
+    Route::post('/categorias', [CategoriaController::class, 'store'])->name('categorias.store');
+    Route::get('/categorias/{categoria}/edit', [CategoriaController::class, 'edit'])->name('categorias.edit');
+    Route::put('/categorias/{categoria}', [CategoriaController::class, 'update'])->name('categorias.update');
+    Route::delete('/categorias/{categoria}', [CategoriaController::class, 'destroy'])->name('categorias.destroy');
 });
+
+require __DIR__.'/admin.php';

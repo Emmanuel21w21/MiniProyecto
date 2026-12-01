@@ -87,9 +87,13 @@
                                 </a>
                             @endforeach
                         </div>
+<<<<<<< HEAD
 
                         {{-- Comprar --}}
                         @if(auth()->user()->esCliente() && $producto->existencia > 0)
+=======
+                        @can('purchase', $producto)
+>>>>>>> main
                             <form method="POST" action="{{ route('ventas.store') }}">
                                 @csrf
 
@@ -109,10 +113,16 @@
                                     Comprar
                                 </button>
                             </form>
+<<<<<<< HEAD
                         @elseif($producto->existencia < 1)
                             <span class="badge text-bg-secondary">
                                 Agotado
                             </span>
+=======
+                        @endcan
+                        @if($producto->existencia < 1)
+                            <span class="badge text-bg-secondary">Agotado</span>
+>>>>>>> main
                         @endif
 
                         {{-- Editar --}}

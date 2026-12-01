@@ -14,6 +14,11 @@ class VentaPolicy
             || $usuario->esCliente();
     }
 
+    public function viewAll(Usuario $usuario): bool
+    {
+        return $usuario->esAdministrador() || $usuario->esGerente();
+    }
+
     public function view(Usuario $usuario, Venta $venta): bool
     {
         return $usuario->esAdministrador()
@@ -35,5 +40,10 @@ class VentaPolicy
     public function delete(Usuario $usuario, Venta $venta): bool
     {
         return $usuario->esAdministrador();
+    }
+
+    public function validar(Usuario $usuario, Venta $venta): bool
+    {
+        return $usuario->esGerente() && $venta->estado === 'pendiente';
     }
 }
