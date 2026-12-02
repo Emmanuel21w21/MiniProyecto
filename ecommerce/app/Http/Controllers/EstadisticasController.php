@@ -5,13 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\Categoria;
 use App\Models\Producto;
 use App\Models\Usuario;
-use Illuminate\Http\Request;
 
 class EstadisticasController extends Controller
 {
-    public function index(Request $request)
+    public function index()
     {
-        abort_unless($request->user()->esAdministrador(), 403);
+        $this->authorize('viewDashboard', [Usuario::class, Usuario::ROL_ADMINISTRADOR]);
 
         $categorias = Categoria::withCount('productos')
             ->with('productos.ventas.cliente')

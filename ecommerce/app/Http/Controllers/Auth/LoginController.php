@@ -47,7 +47,7 @@ class LoginController extends Controller
                 'ip' => $request->ip(),
             ]);
 
-            return $this->respuestaCredencialesIncorrectas();
+            return $this->respuestaCredencialesIncorrectas($credenciales['correo']);
         }
 
         if (! Hash::check($credenciales['password'], $usuario->getAuthPassword())) {
@@ -57,7 +57,7 @@ class LoginController extends Controller
                 'ip' => $request->ip(),
             ]);
 
-            return $this->respuestaCredencialesIncorrectas();
+            return $this->respuestaCredencialesIncorrectas($credenciales['correo']);
         }
 
         // Rota la sesión antes de guardar en ella el estado pendiente de autenticación.
@@ -132,7 +132,7 @@ class LoginController extends Controller
                 'ip' => $request->ip(),
             ]);
 
-            return back()->withErrors([
+            return redirect()->route('login.codigo')->withErrors([
                 'codigo' => 'El código ingresado no es correcto.',
             ]);
         }
@@ -217,11 +217,11 @@ class LoginController extends Controller
         ]);
     }
 
-    private function respuestaCredencialesIncorrectas(): RedirectResponse
+    private function respuestaCredencialesIncorrectas(string $correo): RedirectResponse
     {
-        return back()
+        return redirect()->route('login')
             ->withErrors(['email' => 'Las credenciales no coinciden con nuestros registros.'])
-            ->onlyInput('email');
+            ->withInput(['email' => $correo]);
     }
 
     private function redirigirCodigoExpirado(

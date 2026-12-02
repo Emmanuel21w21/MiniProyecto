@@ -36,6 +36,10 @@ class DemoSeeder extends Seeder
         $compradores = $crear('comprador', 10, 4);
 
         $categorias = Categoria::all();
+        if ($categorias->isEmpty()) {
+            throw new \RuntimeException('Debes crear categorías antes de generar los productos de demostración.');
+        }
+
         $productos = collect();
         foreach ($vendedores as $v) {
             for ($k = 1; $k <= 3; $k++) {

@@ -10,6 +10,7 @@ use App\Models\Venta;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Psr\Log\LoggerInterface;
 use Tests\TestCase;
 
@@ -84,7 +85,7 @@ class EcommerceTest extends TestCase
             'correo' => 'cliente.invalido@tuxtla.tecnm.mx',
         ]);
 
-        $this->post(route('login.enviar'), [
+        $this->from(route('login'))->post(route('login.enviar'), [
             'email' => $cliente->correo,
             'password' => 'incorrecta',
         ])->assertRedirect(route('login'))
@@ -103,7 +104,7 @@ class EcommerceTest extends TestCase
             ->with('Usuario no encontrado', \Mockery::type('array'))
             ->once();
 
-        $this->post(route('login.enviar'), [
+        $this->from(route('login'))->post(route('login.enviar'), [
             'email' => 'inexistente@tuxtla.tecnm.mx',
             'password' => '123',
         ])->assertRedirect(route('login'))
@@ -131,12 +132,12 @@ class EcommerceTest extends TestCase
             'password' => '123',
         ]);
 
-        $this->post(route('login.codigo.verificar'), [
+        $this->from(route('login.codigo'))->post(route('login.codigo.verificar'), [
             'codigo' => '123',
         ])->assertRedirect(route('login.codigo'))
             ->assertSessionHasErrors('codigo');
 
-        $this->post(route('login.codigo.verificar'), [
+        $this->from(route('login.codigo'))->post(route('login.codigo.verificar'), [
             'codigo' => '000000',
         ])->assertRedirect(route('login.codigo'))
             ->assertSessionHasErrors('codigo');
@@ -289,10 +290,10 @@ class EcommerceTest extends TestCase
             ->get(route('productos.index'))
             ->assertOk()
             ->assertSee('Comprar');
-        $this->get(route('productos.create'))->assertForbidden();
+        $this->get(route('productos.create'))->assertOk();
         $this->actingAs($gerente)
             ->get(route('productos.create'))
-            ->assertOk();
+            ->assertForbidden();
         $this->get(route('productos.index'))->assertDontSee('Comprar');
     }
 
@@ -354,14 +355,21 @@ class EcommerceTest extends TestCase
             ->assertSee('Ver todos los productos');
     }
 
-    public function test_manager_can_complete_product_and_category_crud(): void
+    public function test_customer_can_complete_product_and_category_crud_but_manager_cannot(): void
     {
         $gerente = Usuario::factory()->create([
             'correo' => 'gerente.crud@tuxtla.tecnm.mx',
             'rol' => Usuario::ROL_GERENTE,
         ]);
-        $this->actingAs($gerente);
+        $this->actingAs($gerente)
+            ->get(route('categorias.create'))
+            ->assertForbidden();
 
+        $cliente = Usuario::factory()->create([
+            'correo' => 'cliente.crud@tuxtla.tecnm.mx',
+            'rol' => Usuario::ROL_CLIENTE,
+        ]);
+        $this->actingAs($cliente);
         $this->post(route('categorias.store'), [
             'nombre' => 'Consolas',
             'descripcion' => 'Consolas de videojuegos',
@@ -439,6 +447,188 @@ class EcommerceTest extends TestCase
         $this->assertSame(1, Venta::count());
     }
 
+    public function test_customer_cannot_buy_their_own_product(): void
+    {
+        $cliente = Usuario::factory()->create([
+            'correo' => 'cliente.producto-propio@tuxtla.tecnm.mx',
+            'rol' => Usuario::ROL_CLIENTE,
+        ]);
+        $producto = Producto::create([
+            'nombre' => 'Producto propio',
+            'descripcion' => 'No debe comprarse',
+            'precio' => 100,
+            'existencia' => 2,
+            'usuario_id' => $cliente->id,
+        ]);
+
+        $this->actingAs($cliente)
+            ->post(route('ventas.store'), [
+                'producto_id' => $producto->id,
+                'fecha' => now()->toDateString(),
+            ])
+            ->assertSessionHasErrors('producto_id');
+
+        $this->assertDatabaseHas('productos', ['id' => $producto->id, 'existencia' => 2]);
+        $this->assertDatabaseCount('ventas', 0);
+    }
+
+    public function test_product_form_returns_custom_errors_for_invalid_values(): void
+    {
+        $cliente = Usuario::factory()->create([
+            'correo' => 'cliente.validacion-producto@tuxtla.tecnm.mx',
+            'rol' => Usuario::ROL_CLIENTE,
+        ]);
+
+        $this->actingAs($cliente)
+            ->from(route('productos.create'))
+            ->post(route('productos.store'), [
+                'nombre' => 'x',
+                'descripcion' => 'Descripción',
+                'precio' => 0,
+                'existencia' => -1,
+            ])
+            ->assertRedirect(route('productos.create'))
+            ->assertSessionHasErrors([
+                'nombre' => 'El nombre debe tener al menos 2 caracteres.',
+                'precio' => 'El precio debe ser mayor que cero.',
+                'existencia' => 'La existencia no puede ser negativa.',
+            ]);
+    }
+
+    public function test_manager_validation_sends_both_sale_emails_once(): void
+    {
+        Mail::fake();
+        $gerente = Usuario::factory()->create([
+            'correo' => 'gerente.validacion@tuxtla.tecnm.mx',
+            'rol' => Usuario::ROL_GERENTE,
+        ]);
+        $vendedor = Usuario::factory()->create([
+            'correo' => 'vendedor.validacion@tuxtla.tecnm.mx',
+            'rol' => Usuario::ROL_CLIENTE,
+        ]);
+        $cliente = Usuario::factory()->create([
+            'correo' => 'cliente.validacion@tuxtla.tecnm.mx',
+            'rol' => Usuario::ROL_CLIENTE,
+        ]);
+        $producto = $vendedor->productos()->create([
+            'nombre' => 'Producto validado',
+            'descripcion' => 'Descripción',
+            'precio' => 500,
+            'existencia' => 0,
+        ]);
+        $venta = Venta::create([
+            'producto_id' => $producto->id,
+            'vendedor_id' => $vendedor->id,
+            'cliente_id' => $cliente->id,
+            'fecha' => now()->toDateString(),
+            'total' => 500,
+            'estado' => 'pendiente',
+        ]);
+
+        $this->actingAs($gerente)
+            ->patch(route('ventas.validar', $venta))
+            ->assertRedirect(route('ventas.index'));
+
+        $this->assertDatabaseHas('ventas', [
+            'id' => $venta->id,
+            'estado' => 'validada',
+        ]);
+        $this->assertNotNull($venta->fresh()->fecha_validacion);
+        Mail::assertSent(\App\Mail\VentaValidadaVendedorMail::class, fn ($mail) => $mail->hasTo($vendedor->correo));
+        Mail::assertSent(\App\Mail\VentaValidadaCompradorMail::class, fn ($mail) => $mail->hasTo($cliente->correo));
+    }
+
+    public function test_ticket_download_is_private_to_the_buyer_and_manager(): void
+    {
+        Storage::fake('private');
+        Storage::disk('private')->put('tickets/ticket.pdf', 'private ticket');
+
+        $cliente = Usuario::factory()->create([
+            'correo' => 'cliente.ticket@tuxtla.tecnm.mx',
+            'rol' => Usuario::ROL_CLIENTE,
+        ]);
+        $otroCliente = Usuario::factory()->create([
+            'correo' => 'otro.ticket@tuxtla.tecnm.mx',
+            'rol' => Usuario::ROL_CLIENTE,
+        ]);
+        $gerente = Usuario::factory()->create([
+            'correo' => 'gerente.ticket@tuxtla.tecnm.mx',
+            'rol' => Usuario::ROL_GERENTE,
+        ]);
+        $vendedor = Usuario::factory()->create([
+            'correo' => 'vendedor.ticket@tuxtla.tecnm.mx',
+            'rol' => Usuario::ROL_CLIENTE,
+        ]);
+        $producto = $vendedor->productos()->create([
+            'nombre' => 'Producto con ticket',
+            'descripcion' => 'Descripción',
+            'precio' => 250,
+            'existencia' => 0,
+        ]);
+        $venta = Venta::create([
+            'producto_id' => $producto->id,
+            'vendedor_id' => $vendedor->id,
+            'cliente_id' => $cliente->id,
+            'fecha' => now()->toDateString(),
+            'total' => 250,
+            'ticket_path' => 'tickets/ticket.pdf',
+        ]);
+
+        $this->actingAs($otroCliente)
+            ->get(route('ventas.ticket', $venta))
+            ->assertForbidden();
+        $this->actingAs($cliente)
+            ->get(route('ventas.ticket', $venta))
+            ->assertOk();
+        $this->actingAs($gerente)
+            ->get(route('ventas.ticket', $venta))
+            ->assertOk();
+    }
+
+    public function test_admin_statistics_route_uses_policy_and_relationship_data(): void
+    {
+        $administrador = Usuario::factory()->create([
+            'correo' => 'admin.estadisticas@tuxtla.tecnm.mx',
+            'rol' => Usuario::ROL_ADMINISTRADOR,
+        ]);
+        $vendedor = Usuario::factory()->create([
+            'correo' => 'vendedor.estadisticas@tuxtla.tecnm.mx',
+            'rol' => Usuario::ROL_CLIENTE,
+        ]);
+        $comprador = Usuario::factory()->create([
+            'nombre' => 'Comprador',
+            'apellidos' => 'Estadísticas',
+            'correo' => 'comprador.estadisticas@tuxtla.tecnm.mx',
+            'rol' => Usuario::ROL_CLIENTE,
+        ]);
+        $categoria = Categoria::create(['nombre' => 'Estadísticas']);
+        $producto = $vendedor->productos()->create([
+            'nombre' => 'Producto estadístico',
+            'descripcion' => 'Descripción',
+            'precio' => 750,
+            'existencia' => 0,
+        ]);
+        $producto->categorias()->attach($categoria);
+        Venta::create([
+            'producto_id' => $producto->id,
+            'vendedor_id' => $vendedor->id,
+            'cliente_id' => $comprador->id,
+            'fecha' => now()->toDateString(),
+            'total' => 750,
+            'estado' => 'validada',
+        ]);
+
+        $this->actingAs($administrador)
+            ->get(route('admin.estadisticas'))
+            ->assertOk()
+            ->assertSee('Producto estadístico')
+            ->assertSee('Comprador Estadísticas');
+
+        $this->actingAs($comprador)
+            ->get(route('admin.estadisticas'))
+            ->assertForbidden();
+    }
+
     public function test_customer_can_only_see_their_own_purchases(): void
     {
         $cliente = Usuario::factory()->create([
@@ -501,9 +691,23 @@ class EcommerceTest extends TestCase
         $this->seed();
         $this->seed();
 
-        $this->assertSame(3, Usuario::count());
+        $this->assertSame(19, Usuario::count());
+        $this->assertSame(1, Usuario::where('rol', Usuario::ROL_ADMINISTRADOR)->count());
+        $this->assertSame(2, Usuario::where('rol', Usuario::ROL_GERENTE)->count());
+        $this->assertSame(16, Usuario::where('rol', Usuario::ROL_CLIENTE)->count());
+        $this->assertSame(10, Usuario::where('correo', 'like', 'comprador%@ecommerce.test')->count());
+        $this->assertSame(6, Usuario::where('correo', 'like', 'vendedor%@ecommerce.test')->count());
         $this->assertSame(3, Categoria::count());
-        $this->assertSame(2, Producto::count());
+        $this->assertSame(18, Producto::count());
+        $this->assertSame(20, Venta::count());
+
+        $vendedores = Usuario::where('correo', 'like', 'vendedor%@ecommerce.test')->with('productos.categorias')->get();
+        foreach ($vendedores as $vendedor) {
+            $this->assertGreaterThanOrEqual(3, $vendedor->productos->count());
+            foreach ($vendedor->productos as $producto) {
+                $this->assertGreaterThan(0, $producto->categorias->count());
+            }
+        }
     }
 
     public function test_administrator_can_update_and_delete_sales_without_losing_stock(): void

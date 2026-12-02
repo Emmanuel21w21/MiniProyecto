@@ -1,4 +1,3 @@
-
 <?php
 
 namespace App\Http\Requests;
@@ -82,13 +81,23 @@ class StoreProductoRequest extends FormRequest
     {
         return [
             'nombre.required' => 'El nombre del producto es obligatorio.',
+            'nombre.string' => 'El nombre del producto debe ser texto.',
             'nombre.min' => 'El nombre debe tener al menos 2 caracteres.',
+            'nombre.max' => 'El nombre no debe superar 255 caracteres.',
             'descripcion.required' => 'La descripción es obligatoria.',
+            'descripcion.string' => 'La descripción debe ser texto.',
+            'descripcion.max' => 'La descripción no debe superar 5000 caracteres.',
             'precio.required' => 'El precio es obligatorio.',
+            'precio.numeric' => 'El precio debe ser un número.',
             'precio.min' => 'El precio debe ser mayor que cero.',
+            'precio.max' => 'El precio excede el máximo permitido.',
             'existencia.required' => 'La existencia es obligatoria.',
+            'existencia.integer' => 'La existencia debe ser un número entero.',
+            'existencia.min' => 'La existencia no puede ser negativa.',
+            'existencia.max' => 'La existencia excede el máximo permitido.',
 
             'imagen.image' => 'La imagen principal debe ser un archivo de imagen.',
+            'imagen.mimes' => 'La imagen principal debe ser JPG, JPEG, PNG o WEBP.',
             'imagen.max' => 'La imagen principal no debe superar los 5 MB.',
             'imagen.dimensions' => 'La imagen principal debe medir al menos 300 x 300 píxeles.',
 
@@ -99,6 +108,8 @@ class StoreProductoRequest extends FormRequest
             'imagenes.*.max' => 'Cada imagen adicional debe pesar como máximo 5 MB.',
             'imagenes.*.dimensions' => 'Cada imagen debe medir al menos 300 x 300 píxeles.',
 
+            'categorias.array' => 'Las categorías seleccionadas no son válidas.',
+            'categorias.*.integer' => 'Cada categoría seleccionada debe ser válida.',
             'categorias.*.exists' => 'Una de las categorías seleccionadas no existe.',
         ];
     }

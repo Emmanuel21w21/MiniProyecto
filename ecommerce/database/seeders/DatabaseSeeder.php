@@ -12,7 +12,6 @@ class DatabaseSeeder extends Seeder
         $usuarios = [
             ['nombre' => 'Administrador', 'apellidos' => 'Demo', 'correo' => 'admin@ecommerce.test', 'rol' => Usuario::ROL_ADMINISTRADOR],
             ['nombre' => 'Gerente', 'apellidos' => 'Demo', 'correo' => 'gerente@ecommerce.test', 'rol' => Usuario::ROL_GERENTE],
-            ['nombre' => 'Cliente', 'apellidos' => 'Demo', 'correo' => 'cliente@ecommerce.test', 'rol' => Usuario::ROL_CLIENTE],
         ];
 
         foreach ($usuarios as $datos) {
@@ -24,7 +23,6 @@ class DatabaseSeeder extends Seeder
 
         $this->call([
             CategoriaSeeder::class,
-            ProductoSeeder::class,
             DemoSeeder::class,
         ]);
     }

@@ -14,13 +14,14 @@ php artisan migrate --seed
 php artisan serve
 ```
 
-Las cuentas de demostración creadas por `DatabaseSeeder` son:
+Las cuentas de demostración creadas por `DatabaseSeeder` tienen la contraseña `password`. El seeder crea exactamente un administrador, dos gerentes, diez compradores y seis vendedores (los vendedores son cuentas cliente con productos):
 
 | Rol | Correo | Contraseña |
 |---|---|---|
 | Administrador | `admin@ecommerce.test` | `password` |
-| Gerente | `gerente@ecommerce.test` | `password` |
-| Cliente | `cliente@ecommerce.test` | `password` |
+| Gerentes | `gerente@ecommerce.test`, `gerente2@ecommerce.test` | `password` |
+| Compradores | `comprador1@ecommerce.test` a `comprador10@ecommerce.test` | `password` |
+| Vendedores | `vendedor1@ecommerce.test` a `vendedor6@ecommerce.test` | `password` |
 
 `UsuarioFactory` usa únicamente los nombres y apellidos de la consigna, genera el correo `inicialapellido@tuxtla.tecnm.mx` y guarda la contraseña `123` con hash.
 
@@ -39,12 +40,13 @@ Las migraciones de dominio están en `database/migrations/`: actualización comp
 Valores de `rol`: `administrador`, `gerente`, `cliente`.
 
 - El administrador crea, edita y elimina usuarios.
-- El gerente puede editar exclusivamente clientes; las políticas impiden editar administradores o gerentes.
-- El gerente administra productos propios y categorías.
-- Los clientes consultan el catálogo, registran compras y ven únicamente su propio historial; no pueden consultar las ventas de otros clientes. Una transacción valida y descuenta existencias.
+- En `UsuarioPolicy::update`, se autoriza al administrador para cualquier objetivo; al gerente únicamente cuando el objetivo es cliente. Así se impide explícitamente que el gerente edite a otro gerente o a un administrador.
+- Los clientes administran productos y categorías; los administradores también pueden hacerlo, pero los gerentes no. Las acciones de controladores usan `authorize()` y las vistas usan `@can`.
+- Los clientes consultan el catálogo, registran compras de productos de otros clientes y ven únicamente su propio historial. Una transacción valida y descuenta existencias, y no permite comprar productos propios.
 - Las categorías del catálogo y las etiquetas de categoría de cada producto enlazan a un listado filtrado por esa categoría, con una opción para volver a todos los productos.
-- Las acciones se autorizan con `authorize()` y las Policies en `app/Policies/`. Los Gates `administrar-tienda` y `administrar-usuarios` se definen en `AppServiceProvider` y restringen rutas.
-- Administradores y gerentes pueden cargar o reemplazar imágenes JPG, PNG y WEBP de hasta 5 MB al crear o editar productos. Los archivos se guardan en el disco público y se muestran en el catálogo.
+- Las Policies están en `app/Policies/`; el acceso a tickets se valida con `TicketPolicy`. El ticket se guarda en el disco privado; el comprador propietario, los gerentes y los administradores autorizados pueden descargarlo.
+- Las imágenes JPG, JPEG, PNG y WEBP se validan por tipo, tamaño y dimensiones, se guardan en el disco público y se muestran en el catálogo. Cada producto puede tener una imagen principal y varias adicionales.
+- El disco `public` guarda las imágenes bajo `storage/app/public` y permite mostrarlas con una URL pública mediante el enlace `public/storage`. El disco `private` guarda tickets fuera de esa ruta pública: se descargan únicamente pasando por una ruta autenticada y su autorización.
 - El menú de accesos rápidos permanece visible al navegar por el área autenticada para saltar entre el panel, productos, categorías, ventas y, según el rol, usuarios.
 
 Después de aplicar las migraciones, crea el enlace público de almacenamiento una vez:
@@ -55,7 +57,21 @@ php artisan storage:link
 
 ## Validación, datos y bitácoras
 
-Los controladores reciben `FormRequest` (`app/Http/Requests/`) para login, registro, usuarios, productos, categorías y ventas. Los seeders `CategoriaSeeder` y `ProductoSeeder` cargan catálogo de ejemplo.
+El login es de dos pasos: primero comprueba el correo y la contraseña sin autenticar; crea y envía un código numérico de seis dígitos con vigencia de cinco minutos. Solo después de validar el código, que no puede reutilizarse, se inicia la sesión. No se usa Breeze, Fortify ni otro paquete de autenticación.
+
+Los controladores reciben `FormRequest` (`app/Http/Requests/`) para validar y autorizar solicitudes. En particular, los formularios de productos y categorías contienen reglas de tipo, tamaño y longitud, así como mensajes personalizados.
+
+Un CRUD agrupa crear, leer, actualizar y eliminar. En estas rutas REST se usan `POST` para crear, `GET` para leer formularios/listados, `PUT` o `PATCH` para actualizar, y `DELETE` para eliminar. Un `FormRequest` ejecuta `authorize()` y `rules()` antes del controlador; si las reglas fallan, Laravel redirige con los errores para mostrarlos junto a los campos. `messages()` personaliza ese texto.
+
+Al validar una venta, el gerente cambia el estado de pendiente a validada y se registra su fecha. Se envía un correo al vendedor con el producto y los datos del comprador; otro correo informa al comprador el correo del vendedor para coordinar la entrega.
+
+`VentaValidadaVendedorMail` personaliza asunto y vista, recibe el modelo `Venta` y presenta desde sus relaciones el producto, total y datos del comprador. El Mailable del comprador usa otra vista para mostrar los datos y correo del vendedor.
+
+La ruta `admin.estadisticas`, definida en `routes/admin.php`, presenta totales de usuarios, vendedores y compradores, productos por categoría, el producto más vendido y el comprador frecuente de cada categoría. Las consultas parten de relaciones Eloquent (`belongsTo`, `hasMany`, `belongsToMany` y `hasManyThrough`), sin SQL manual ni `DB::raw`.
+
+`DatabaseSeeder` crea el administrador y el primer gerente, y luego ejecuta los seeders de categorías y datos de demostración. `DemoSeeder` crea el segundo gerente, 10 compradores y 6 cuentas vendedoras, cada una con 3 productos y al menos una categoría por producto, además de ventas de ejemplo. Los seeders usan `updateOrCreate` para permitir ejecuciones repetidas.
+
+La evidencia visual de la validación del formulario de producto está en [`docs/evidencias/formulario-mal-llenado.png`](./docs/evidencias/formulario-mal-llenado.png) y [`docs/evidencias/formulario-con-errores.png`](./docs/evidencias/formulario-con-errores.png).
 
 Los canales `autenticacion`, `productos` y `ventas`, definidos en `config/logging.php`, escriben respectivamente en:
 
@@ -63,7 +79,7 @@ Los canales `autenticacion`, `productos` y `ventas`, definidos en `config/loggin
 - `storage/logs/productos.log`
 - `storage/logs/ventas.log`
 
-Se registran login correcto/incorrecto y logout, alta/edición/eliminación de productos y creación de ventas. No se registran contraseñas.
+Se registran por separado login correcto, usuario no encontrado, contraseña incorrecta, código inválido y código expirado, además de logout y acciones de catálogo y ventas. No se registran contraseñas.
 
 ## Rutas y pruebas
 

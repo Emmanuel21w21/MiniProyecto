@@ -1,4 +1,3 @@
-
 <?php
 
 namespace App\Http\Controllers;
@@ -25,19 +24,14 @@ class VentaController extends Controller
         $this->authorize('viewAny', Venta::class);
 
         $usuario = request()->user();
-
-        $consulta = Venta::with([
-            'producto',
-            'cliente',
-            'vendedor'
-        ])->latest('fecha');
+        $consulta = Venta::with(['producto', 'cliente', 'vendedor'])->latest('fecha');
 
         if (! $usuario->can('viewAll', Venta::class)) {
             $consulta->where('cliente_id', $usuario->id);
         }
 
         return view('ventas.index', [
-            'ventas' => $consulta->paginate(15)
+            'ventas' => $consulta->paginate(15),
         ]);
     }
 
@@ -46,42 +40,34 @@ class VentaController extends Controller
         $this->authorize('create', Venta::class);
 
         return view('ventas.create', [
-<<<<<<< HEAD
-            'productos' => Producto::where('existencia', '>', 0)
+            'productos' => Producto::query()
+                ->where('existencia', '>', 0)
+                ->where('usuario_id', '!=', request()->user()->id)
                 ->orderBy('nombre')
                 ->get(),
-=======
-            'productos' => Producto::where('existencia', '>', 0)->where('usuario_id', '!=', request()->user()->id)->orderBy('nombre')->get(),
->>>>>>> main
         ]);
     }
 
-    public function store(
-        StoreVentaRequest $request,
-        TicketService $ticketService
-    ) {
+    public function store(StoreVentaRequest $request, TicketService $ticketService)
+    {
         $this->authorize('create', Venta::class);
 
         $datos = $request->validated();
-
-        $rutaTicket = null;
-
-<<<<<<< HEAD
-        if ($request->hasFile('ticket')) {
-            $rutaTicket = $ticketService->guardar(
-                $request->file('ticket')
-            );
-        }
+        $rutaTicket = $request->hasFile('ticket')
+            ? $ticketService->guardar($request->file('ticket'))
+            : null;
 
         try {
-            $venta = DB::transaction(function () use (
-                $request,
-                $datos,
-                $rutaTicket
-            ): Venta {
+            $venta = DB::transaction(function () use ($request, $datos, $rutaTicket): Venta {
                 $producto = Producto::query()
                     ->lockForUpdate()
                     ->findOrFail($datos['producto_id']);
+
+                if ($producto->usuario_id === $request->user()->id) {
+                    throw ValidationException::withMessages([
+                        'producto_id' => 'No puedes comprar tus propios productos.',
+                    ]);
+                }
 
                 if ($producto->existencia < 1) {
                     throw ValidationException::withMessages([
@@ -98,37 +84,13 @@ class VentaController extends Controller
                     'fecha' => $datos['fecha'],
                     'total' => $producto->precio,
                     'ticket_path' => $rutaTicket,
+                    'estado' => 'pendiente',
                 ]);
             });
         } catch (Throwable $error) {
             $ticketService->eliminar($rutaTicket);
             throw $error;
         }
-=======
-            if ($producto->usuario_id === $request->user()->id) {
-                throw ValidationException::withMessages([
-                    'producto_id' => 'No puedes comprar tus propios productos.',
-                ]);
-            }
-
-            if ($producto->existencia < 1) {
-                throw ValidationException::withMessages([
-                    'producto_id' => 'El producto ya no tiene existencias disponibles.',
-                ]);
-            }
-
-            $producto->decrement('existencia');
-
-            return Venta::create([
-                'producto_id' => $producto->id,
-                'vendedor_id' => $producto->usuario_id,
-                'cliente_id' => $request->user()->id,
-                'fecha' => $datos['fecha'],
-                'total' => $producto->precio,
-                'estado' => 'pendiente',
-            ]);
-        });
->>>>>>> main
 
         Log::channel('ventas')->info('Venta creada', [
             'venta_id' => $venta->id,
@@ -139,9 +101,7 @@ class VentaController extends Controller
             'ip' => $request->ip(),
         ]);
 
-        return redirect()
-            ->route('ventas.index')
-            ->with('exito', 'Compra realizada correctamente.');
+        return redirect()->route('ventas.index')->with('exito', 'Compra realizada correctamente.');
     }
 
     public function edit(Venta $venta)
@@ -155,22 +115,14 @@ class VentaController extends Controller
         ]);
     }
 
-    public function update(
-        UpdateVentaRequest $request,
-        Venta $venta
-    ) {
+    public function update(UpdateVentaRequest $request, Venta $venta)
+    {
         $this->authorize('update', $venta);
-
         $datos = $request->validated();
 
         DB::transaction(function () use ($datos, $venta): void {
-            $actual = Producto::query()
-                ->lockForUpdate()
-                ->findOrFail($venta->producto_id);
-
-            $nuevo = Producto::query()
-                ->lockForUpdate()
-                ->findOrFail($datos['producto_id']);
+            $actual = Producto::query()->lockForUpdate()->findOrFail($venta->producto_id);
+            $nuevo = Producto::query()->lockForUpdate()->findOrFail($datos['producto_id']);
 
             if ($actual->isNot($nuevo)) {
                 if ($nuevo->existencia < 1) {
@@ -183,22 +135,15 @@ class VentaController extends Controller
                 $nuevo->decrement('existencia');
             }
 
-            $venta->update($datos + [
-                'vendedor_id' => $nuevo->usuario_id
-            ]);
+            $venta->update($datos + ['vendedor_id' => $nuevo->usuario_id]);
         });
 
-        return redirect()
-            ->route('ventas.index')
-            ->with('exito', 'Venta actualizada correctamente.');
+        return redirect()->route('ventas.index')->with('exito', 'Venta actualizada correctamente.');
     }
 
-    public function destroy(
-        Venta $venta,
-        TicketService $ticketService
-    ) {
+    public function destroy(Venta $venta, TicketService $ticketService)
+    {
         $this->authorize('delete', $venta);
-
         $rutaTicket = $venta->ticket_path;
 
         DB::transaction(function () use ($venta): void {
@@ -213,17 +158,27 @@ class VentaController extends Controller
 
         $ticketService->eliminar($rutaTicket);
 
-        return redirect()
-            ->route('ventas.index')
-            ->with('exito', 'Venta eliminada y existencia restaurada.');
+        return redirect()->route('ventas.index')->with('exito', 'Venta eliminada y existencia restaurada.');
     }
 
     public function validar(ValidarVentaRequest $request, Venta $venta)
     {
-        $venta->update([
-            'estado' => 'validada',
-            'fecha_validacion' => now(),
-        ]);
+        $this->authorize('validar', $venta);
+
+        DB::transaction(function () use ($venta): void {
+            $ventaActual = Venta::query()->lockForUpdate()->findOrFail($venta->id);
+
+            if ($ventaActual->estado !== 'pendiente') {
+                throw ValidationException::withMessages([
+                    'venta' => 'La venta ya fue validada.',
+                ]);
+            }
+
+            $ventaActual->update([
+                'estado' => 'validada',
+                'fecha_validacion' => now(),
+            ]);
+        });
 
         Log::channel('ventas')->info('Venta validada', [
             'venta_id' => $venta->id,

@@ -1,4 +1,3 @@
-
 <?php
 
 namespace App\Policies;
@@ -37,7 +36,8 @@ class ProductoPolicy
 
     public function purchase(Usuario $usuario, Producto $producto): bool
     {
-        return $producto->existencia > 0
+        return $producto->usuario_id !== $usuario->id
+            && $producto->existencia > 0
             && $usuario->can('create', Venta::class);
     }
 }
