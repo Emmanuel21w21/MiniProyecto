@@ -23,6 +23,16 @@ Las cuentas de demostración creadas por `DatabaseSeeder` tienen la contraseña 
 | Compradores | `comprador1@ecommerce.test` a `comprador10@ecommerce.test` | `password` |
 | Vendedores | `vendedor1@ecommerce.test` a `vendedor6@ecommerce.test` | `password` |
 
+### Envío real de correo con Gmail
+
+El `.env` local está configurado para SMTP de Gmail en `smtp.gmail.com:587`. En la cuenta remitente, activa la verificación en dos pasos y genera una contraseña de aplicación. Colócala únicamente en `MAIL_PASSWORD` dentro del `.env` local; no uses ni publiques la contraseña normal de la cuenta. Después aplica los cambios de configuración:
+
+```powershell
+php artisan config:clear
+```
+
+Los correos 2FA y los de venta validada usan el mailer configurado. Las pruebas automatizadas simulan los envíos y no mandan correos reales.
+
 `UsuarioFactory` usa únicamente los nombres y apellidos de la consigna, genera el correo `inicialapellido@tuxtla.tecnm.mx` y guarda la contraseña `123` con hash.
 
 ## Entidades y relaciones
@@ -67,7 +77,7 @@ Al validar una venta, el gerente cambia el estado de pendiente a validada y se r
 
 `VentaValidadaVendedorMail` personaliza asunto y vista, recibe el modelo `Venta` y presenta desde sus relaciones el producto, total y datos del comprador. El Mailable del comprador usa otra vista para mostrar los datos y correo del vendedor.
 
-La ruta `admin.estadisticas`, definida en `routes/admin.php`, presenta totales de usuarios, vendedores y compradores, productos por categoría, el producto más vendido y el comprador frecuente de cada categoría. Las consultas parten de relaciones Eloquent (`belongsTo`, `hasMany`, `belongsToMany` y `hasManyThrough`), sin SQL manual ni `DB::raw`.
+El dashboard principal del administrador y la ruta `admin.estadisticas`, definida en `routes/admin.php`, presentan totales de usuarios, vendedores y compradores, productos por categoría, el producto más vendido y el comprador frecuente de cada categoría. Comparten las consultas del servicio `DashboardStatisticsService`, basadas en relaciones Eloquent (`belongsTo`, `hasMany`, `belongsToMany` y `hasManyThrough`), sin SQL manual ni `DB::raw`.
 
 `DatabaseSeeder` crea el administrador y el primer gerente, y luego ejecuta los seeders de categorías y datos de demostración. `DemoSeeder` crea el segundo gerente, 10 compradores y 6 cuentas vendedoras, cada una con 3 productos y al menos una categoría por producto, además de ventas de ejemplo. Los seeders usan `updateOrCreate` para permitir ejecuciones repetidas.
 

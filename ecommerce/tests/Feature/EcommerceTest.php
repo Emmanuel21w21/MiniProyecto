@@ -624,6 +624,14 @@ class EcommerceTest extends TestCase
             ->assertSee('Producto estadístico')
             ->assertSee('Comprador Estadísticas');
 
+        $this->actingAs($administrador)
+            ->get(route('dashboard.administrador'))
+            ->assertOk()
+            ->assertSee('Vendedores')
+            ->assertSee('Compradores')
+            ->assertSee('Producto estadístico')
+            ->assertSee('Comprador Estadísticas');
+
         $this->actingAs($comprador)
             ->get(route('admin.estadisticas'))
             ->assertForbidden();

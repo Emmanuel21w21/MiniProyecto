@@ -2,9 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Producto;
 use App\Models\Usuario;
-use App\Models\Venta;
+use App\Services\DashboardStatisticsService;
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
@@ -24,15 +23,11 @@ class DashboardController extends Controller
         return view('dashboards.cliente');
     }
 
-    public function administrador()
+    public function administrador(DashboardStatisticsService $estadisticas)
     {
         $this->authorize('viewDashboard', [Usuario::class, Usuario::ROL_ADMINISTRADOR]);
 
-        return view('dashboards.administrador', [
-            'totalUsuarios' => Usuario::count(),
-            'totalProductos' => Producto::count(),
-            'totalVentas' => Venta::count(),
-        ]);
+        return view('dashboards.administrador', $estadisticas->forAdministrator());
     }
 
     public function gerente()
