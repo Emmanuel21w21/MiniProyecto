@@ -75,4 +75,15 @@ class PipelineTest extends TestCase
             ->get(route('dashboard.gerente'))
             ->assertOk();
     }
+    public function test_administrator_can_access_own_dashboard(): void
+    {
+        $administrador = Usuario::factory()->create([
+            'correo' => 'admin.panel.pipeline@tuxtla.tecnm.mx',
+            'rol' => Usuario::ROL_ADMINISTRADOR,
+        ]);
+
+        $this->actingAs($administrador)
+            ->get(route('dashboard.administrador'))
+            ->assertOk();
+    }
 }
