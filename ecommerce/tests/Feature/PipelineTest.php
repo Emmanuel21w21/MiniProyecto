@@ -63,4 +63,16 @@ class PipelineTest extends TestCase
         $this->get(route('ventas.index'))
             ->assertRedirect(route('login'));
     }
+
+    public function test_manager_can_access_own_dashboard(): void
+    {
+        $gerente = Usuario::factory()->create([
+            'correo' => 'gerente.panel.pipeline@tuxtla.tecnm.mx',
+            'rol' => Usuario::ROL_GERENTE,
+        ]);
+
+        $this->actingAs($gerente)
+            ->get(route('dashboard.gerente'))
+            ->assertOk();
+    }
 }
