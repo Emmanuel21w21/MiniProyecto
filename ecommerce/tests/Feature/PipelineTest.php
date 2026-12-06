@@ -51,4 +51,16 @@ class PipelineTest extends TestCase
             ->get(route('dashboard.cliente'))
             ->assertForbidden();
     }
+
+    public function test_guest_cannot_access_protected_store_sections(): void
+    {
+        $this->get(route('productos.index'))
+            ->assertRedirect(route('login'));
+
+        $this->get(route('categorias.index'))
+            ->assertRedirect(route('login'));
+
+        $this->get(route('ventas.index'))
+            ->assertRedirect(route('login'));
+    }
 }
