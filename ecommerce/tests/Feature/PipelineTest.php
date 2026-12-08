@@ -75,6 +75,7 @@ class PipelineTest extends TestCase
             ->get(route('dashboard.gerente'))
             ->assertOk();
     }
+
     public function test_administrator_can_access_own_dashboard(): void
     {
         $administrador = Usuario::factory()->create([
@@ -85,5 +86,33 @@ class PipelineTest extends TestCase
         $this->actingAs($administrador)
             ->get(route('dashboard.administrador'))
             ->assertOk();
+    }
+
+    public function test_login_page_responds_correctly(): void
+    {
+        $this->get(route('login'))
+            ->assertOk();
+    }
+
+    public function test_wrong_login_shows_error(): void
+    {
+        $this->post(route('login.enviar'), [
+            'correo' => 'correo@incorrecto.com',
+            'password' => 'incorrecto',
+        ])->assertSessionHasErrors();
+    }
+
+    public function test_registration_is_stored_in_database(): void
+    {
+        $this->post(route('registro.enviar'), [
+            'name' => 'Usuario Prueba',
+            'email' => 'registro.pipeline@tuxtla.tecnm.mx',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertTrue(
+            Usuario::where('correo', 'registro.pipeline@tuxtla.tecnm.mx')->exists()
+        );
     }
 }
