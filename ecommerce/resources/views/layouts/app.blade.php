@@ -117,7 +117,7 @@
 </main>
 
 <footer class="text-center site-footer">
-    <small>&copy; {{ date('Y') }} XGAMESHOP · Proyecto académico</small>
+    <small>&copy; {{ date('Y') }} XGAMESHOP · Tu tienda gamer de confianza</small>
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
