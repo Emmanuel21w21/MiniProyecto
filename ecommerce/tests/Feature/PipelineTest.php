@@ -93,4 +93,12 @@ class PipelineTest extends TestCase
         $this->get(route('login'))
             ->assertOk();
     }
+
+    public function test_wrong_login_shows_error(): void
+    {
+        $this->post(route('login.enviar'), [
+            'correo' => 'correo@incorrecto.com',
+            'password' => 'incorrecto',
+        ])->assertSessionHasErrors();
+    }
 }
