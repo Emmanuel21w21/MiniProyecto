@@ -20,17 +20,17 @@ class ProductoPolicy
 
     public function create(Usuario $usuario): bool
     {
-        return $usuario->esCliente() || $usuario->esAdministrador();
+        return $usuario->esAdministrador();
     }
 
     public function update(Usuario $usuario, Producto $producto): bool
     {
-        return $usuario->esCliente() || $usuario->esAdministrador();
+        return $usuario->esAdministrador();
     }
 
     public function delete(Usuario $usuario, Producto $producto): bool
     {
-        return ($usuario->esCliente() || $usuario->esAdministrador())
+        return $usuario->esAdministrador()
             && $producto->ventas()->doesntExist();
     }
 

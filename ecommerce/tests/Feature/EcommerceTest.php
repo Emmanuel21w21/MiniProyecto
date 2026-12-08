@@ -289,8 +289,11 @@ class EcommerceTest extends TestCase
         $this->actingAs($cliente)
             ->get(route('productos.index'))
             ->assertOk()
-            ->assertSee('Comprar');
-        $this->get(route('productos.create'))->assertOk();
+            ->assertSee('Comprar')
+            ->assertDontSee('Nuevo producto')
+            ->assertDontSee('Editar')
+            ->assertDontSee('Eliminar');
+        $this->get(route('productos.create'))->assertForbidden();
         $this->actingAs($gerente)
             ->get(route('productos.create'))
             ->assertForbidden();
@@ -355,19 +358,15 @@ class EcommerceTest extends TestCase
             ->assertSee('Ver todos los productos');
     }
 
-    public function test_customer_can_complete_product_and_category_crud_but_manager_cannot(): void
+    public function test_only_administrators_can_manage_products(): void
     {
-        $gerente = Usuario::factory()->create([
-            'correo' => 'gerente.crud@tuxtla.tecnm.mx',
-            'rol' => Usuario::ROL_GERENTE,
-        ]);
-        $this->actingAs($gerente)
-            ->get(route('categorias.create'))
-            ->assertForbidden();
-
         $cliente = Usuario::factory()->create([
             'correo' => 'cliente.crud@tuxtla.tecnm.mx',
             'rol' => Usuario::ROL_CLIENTE,
+        ]);
+        $administrador = Usuario::factory()->create([
+            'correo' => 'admin.crud@tuxtla.tecnm.mx',
+            'rol' => Usuario::ROL_ADMINISTRADOR,
         ]);
         $this->actingAs($cliente);
         $this->post(route('categorias.store'), [
@@ -376,16 +375,37 @@ class EcommerceTest extends TestCase
         ])->assertRedirect(route('categorias.index'));
         $categoria = Categoria::where('nombre', 'Consolas')->firstOrFail();
 
-        $this->post(route('productos.store'), [
+        $datosProducto = [
             'nombre' => 'Consola portátil',
             'descripcion' => 'Consola nueva',
             'precio' => 4999.99,
             'existencia' => 5,
             'categorias' => [$categoria->id],
-        ])->assertRedirect(route('productos.index'));
+        ];
+        $this->post(route('productos.store'), $datosProducto)->assertForbidden();
+
+        $this->actingAs($administrador)
+            ->post(route('productos.store'), $datosProducto)
+            ->assertRedirect(route('productos.index'));
         $producto = Producto::where('nombre', 'Consola portátil')->firstOrFail();
         $this->assertTrue($producto->categorias->contains('id', $categoria->id));
 
+        $imagen = $producto->imagenes()->create(['imagen_path' => 'productos/prueba.jpg']);
+
+        $this->actingAs($cliente)
+            ->put(route('productos.update', $producto), [
+                ...$datosProducto,
+                'nombre' => 'Nombre no autorizado',
+            ])->assertForbidden();
+        $this->delete(route('productos.imagenes.destroy', [$producto, $imagen]))
+            ->assertForbidden();
+        $this->delete(route('productos.destroy', $producto))->assertForbidden();
+        $this->assertDatabaseHas('productos', [
+            'id' => $producto->id,
+            'nombre' => 'Consola portátil',
+        ]);
+
+        $this->actingAs($administrador);
         $this->put(route('productos.update', $producto), [
             'nombre' => 'Consola portátil edición nueva',
             'descripcion' => 'Consola actualizada',
@@ -398,13 +418,16 @@ class EcommerceTest extends TestCase
             'nombre' => 'Consola portátil edición nueva',
         ]);
 
+        $this->actingAs($cliente);
         $this->put(route('categorias.update', $categoria), [
             'nombre' => 'Consolas portátiles',
             'descripcion' => 'Consolas compactas',
         ])->assertRedirect(route('categorias.index'));
-        $this->delete(route('productos.destroy', $producto))->assertRedirect(route('productos.index'));
         $this->delete(route('categorias.destroy', $categoria))->assertRedirect(route('categorias.index'));
 
+        $this->actingAs($administrador)
+            ->delete(route('productos.destroy', $producto))
+            ->assertRedirect(route('productos.index'));
         $this->assertDatabaseMissing('productos', ['id' => $producto->id]);
         $this->assertDatabaseMissing('categorias', ['id' => $categoria->id]);
     }
@@ -474,12 +497,12 @@ class EcommerceTest extends TestCase
 
     public function test_product_form_returns_custom_errors_for_invalid_values(): void
     {
-        $cliente = Usuario::factory()->create([
-            'correo' => 'cliente.validacion-producto@tuxtla.tecnm.mx',
-            'rol' => Usuario::ROL_CLIENTE,
+        $administrador = Usuario::factory()->create([
+            'correo' => 'admin.validacion-producto@tuxtla.tecnm.mx',
+            'rol' => Usuario::ROL_ADMINISTRADOR,
         ]);
 
-        $this->actingAs($cliente)
+        $this->actingAs($administrador)
             ->from(route('productos.create'))
             ->post(route('productos.store'), [
                 'nombre' => 'x',
