@@ -32,3 +32,5 @@ ENV APP_DEBUG=false
 ENV LOG_CHANNEL=stderr
 
 EXPOSE 80
+
+CMD ["/bin/sh", "-c", "php artisan migrate --force && (test x$RUN_SEED != xtrue || php artisan db:seed --force) && php artisan storage:link --force && apache2-foreground"]
