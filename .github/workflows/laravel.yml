@@ -1,0 +1,53 @@
+name: Laravel CI
+
+on:
+  push:
+    branches: [ "main", "ci-pipeline" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ecommerce
+
+    steps:
+      - name: Clonar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, xml, curl, sqlite, pdo_sqlite
+
+      - name: Instalar dependencias de Composer
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Configurar entorno
+        run: cp .env.example .env && php artisan key:generate
+
+      - name: Configurar SQLite para pruebas
+        run: |
+          mkdir -p database
+          touch database/database.sqlite
+
+      - name: Ejecutar migraciones
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: database/database.sqlite
+        run: php artisan migrate --force
+
+      - name: Ejecutar seeders
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: database/database.sqlite
+        run: php artisan db:seed --force
+
+      - name: Ejecutar pruebas automáticas
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: database/database.sqlite
+        run: php artisan test
