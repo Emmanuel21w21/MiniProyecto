@@ -105,8 +105,8 @@ class PipelineTest extends TestCase
     public function test_registration_is_stored_in_database(): void
     {
         $this->post(route('registro.enviar'), [
-            'nombre' => 'Usuario Prueba',
-            'correo' => 'registro.pipeline@tuxtla.tecnm.mx',
+            'name' => 'Usuario Prueba',
+            'email' => 'registro.pipeline@tuxtla.tecnm.mx',
             'password' => 'password123',
             'password_confirmation' => 'password123',
         ]);
